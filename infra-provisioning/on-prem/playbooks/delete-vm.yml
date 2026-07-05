@@ -1,0 +1,23 @@
+- name: Delete a VM
+  hosts: hypervisor
+  become: yes
+  vars_prompt:
+    - name: "vm_name"
+      prompt: "What is the name of the VM you want to delete?"
+      private: no
+
+  tasks:
+  - name: Destroy the VM
+    ansible.builtin.command: virsh destroy {{ vm_name }}
+    register: destroy_result
+    failed_when: 
+      - destroy_result.rc != 0
+      - "'not running' not in destroy_result.stderr"
+      - "'failed to get domain' not in destroy_result.stderr"
+
+  - name: Undefine the VM
+    ansible.builtin.command: virsh undefine {{ vm_name }} --remove-all-storage
+    register: undefine_result
+    failed_when:
+      - undefine_result.rc != 0
+      - "'failed to get domain' not in undefine_result.stderr"

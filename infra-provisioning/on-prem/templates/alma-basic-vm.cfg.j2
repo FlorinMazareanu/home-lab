@@ -1,0 +1,24 @@
+# Basic Kickstart Configuration
+text
+lang en_US.UTF-8
+keyboard us
+timezone UTC
+# Enable network via DHCP
+network --bootproto=dhcp --device=link --activate
+# Auto-partitioning for a simple lab setup
+clearpart --all --initlabel
+autopart --type=lvm
+# Root password (hashed via Ansible filter)
+rootpw --iscrypted {{ user_password | password_hash('sha512') }}
+# Create a user dynamically
+user --name={{ new_username }} --groups=wheel --password={{ user_password | password_hash('sha512') }} --iscrypted
+# Reboot when finished
+reboot
+# Minimal package set
+%packages
+@^minimal-environment
+%end
+# Sudo access
+%post
+echo "%wheel ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers.d/wheel
+%end

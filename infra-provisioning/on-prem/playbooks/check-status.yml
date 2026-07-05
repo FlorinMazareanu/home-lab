@@ -1,0 +1,10 @@
+---
+- name: Ping all hosts
+  hosts: all
+  tasks:
+    - name: Check if host is online
+      ansible.builtin.ping:
+
+    - name: Report status
+      ansible.builtin.debug:
+        msg: "online"

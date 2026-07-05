@@ -1,0 +1,43 @@
+---
+- name: Create a new VM
+  hosts: hypervisor
+  vars_files:
+    - ../group_vars/main.yml
+  vars_prompt:
+    - name: "vm_name"
+      prompt: "What is the name of the new VM?"
+      private: no
+    - name: "new_username"
+      prompt: "Enter the username to create for this new VM"
+      private: no
+    - name: "user_password"
+      prompt: "Enter the password"
+      private: yes
+    - name: "confirm_password"
+      prompt: "Confirm the password"
+      private: yes
+
+  tasks:
+    - name: Verify that the passwords match
+      fail:
+        msg: "Passwords do not match!"
+      when: user_password != confirm_password
+
+    - name: Generate Kickstart from template
+      ansible.builtin.template:
+        src: "../templates/{{ kickstart_file }}"
+        dest: /tmp/alma-basic-vm.cfg
+
+    - name: Install the VM
+      become: yes
+      ansible.builtin.shell: |
+        virt-install --name {{ vm_name }} \
+        --location {{ vm_iso_path }} \
+        --initrd-inject /tmp/alma-basic-vm.cfg \
+        --extra-args "inst.ks=file:/alma-basic-vm.cfg inst.text" \
+        --memory 2048 \
+        --vcpu 2 \
+        --os-variant almalinux9 \
+        --disk size=10 \
+        --network network=default \
+        --noautoconsole --wait -1
