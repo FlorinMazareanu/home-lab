@@ -1,0 +1,55 @@
+- name: Defining hosts
+  hosts: hypervisor
+  vars_files: ../group_vars/main.yml
+
+  vars_prompt:
+
+    - name: vm_hostname
+      prompt: "Name the vm"
+      private: no
+
+    - name: vm_environment
+      prompt: "Test or prod?"
+      private: no
+
+    - name: vm_os
+      prompt: "Choose the OS"
+      private: no
+
+    - name: vm_ip_mode
+      prompt: "Static IP or DHCP?"
+      private: no
+
+    - name: vm_connection_method
+      prompt: "Will connections to the vm be made with ssh or with a password?"
+      private: no
+
+    - name: vm_disk
+      prompt: "How much disk size (in GB) will it have?"
+      private: no
+
+    - name: vm_cpu
+      prompt: "How many CPU's?"
+      private: no
+
+    - name: vm_ram
+      prompt: "How much memory/RAM?"
+      private: no
+
+    - name: vm_gui
+      prompt: "Should the vm have a gui?"
+      private: no
+
+  tasks:
+    - name: Building
+      ansible.builtin.debug:
+        msg:
+          - "Hostname: {{ vm_hostname }}"
+          - "Environment: {{ vm_environment }}"
+          - "OS: {{ vm_os }}"
+          - "IP {{ vm_ip_mode }}"
+          - "Connection method: {{ vm_connection_method }}"
+          - "Disk size: {{ vm_disk }}"
+          - "CPU: {{ vm_cpu }}"
+          - "Memory: {{ vm_ram }}"
+          - "GUI: {{ vm_gui }}"

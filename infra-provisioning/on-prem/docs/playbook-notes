@@ -1,6 +1,10 @@
 #run this from the home-lab/infra-provisioning/on-prem folder to run a playbook:
 #ansible-playbook -i inventory/hosts.ini playbooks/playbookname.yml -K
 
+#run it this way so you can use extra vars:
+#ansible-playbook provision-new-vm.yml -e "@templates/template"
+#note: the templates folder does not exist yet
+
 # Clear any cached Ansible facts from previous runs (in case the terminal glitches when running playbooks
 # example: passwords do not match bug
 #rm -rf .ansible/tmp/*
