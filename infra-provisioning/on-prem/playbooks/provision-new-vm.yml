@@ -49,4 +49,32 @@
   - name: Display the valid tiers
     debug:
       msg: " {{ valid_tiers }}"
+  
+  - name: Set the valid tier list to a global variable
+    ansible.builtin.set_fact:
+      valid_tiers: "{{ valid_tiers }}"
+    delegate_to: hypervisor
+    delegate_facts: true
+    run_once: true
 
+- name: Play 2 - input setting before building the vm
+  hosts: hypervisor
+
+  tasks:
+    - name: Prompt user for selection
+      ansible.builtin.pause:
+        prompt: |
+          Select a VM size:
+          {% for vm in valid_tiers %}
+          {{ loop.index }}: {{ vm.name }}
+          {% endfor %}
+          Enter the number:
+      register: user_choice
+      until:
+        - (user_choice.user_input | int - 1) in range(valid_tiers | length)
+      retries: 5
+      failed_when: false
+
+    - name: Display user choice
+      debug:
+        msg: "You selected: {{ user_choice.user_input }}"
