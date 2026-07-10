@@ -1,176 +1,52 @@
-- name: Defining hosts
+- name: Play 1 - Defining host, gathering facts, setting prompt options
   hosts: hypervisor
-  vars_files: ../group_vars/main.yml
-
-  vars_prompt:
-
-    - name: vm_hostname
-      prompt: "Name the vm"
-      private: no
-
-    - name: vm_environment
-      prompt: |
-        Select an environment for the vm:
-        1 - Dev
-        2 - Prod
-        Enter your choice:
-      private: no
-
-    - name: vm_os
-      prompt: |
-        Select the OS of the new vm:
-        1 - Debian
-        2 - Ubuntu
-        3 - AlmaLinux
-        Enter your choice:
-      private: no
-
-    - name: vm_ip_mode
-      prompt: |
-        Select if the IP address should be static or dynamic?
-        1 - Static IP
-        2 - Dynamic (DHCP)
-        Enter your choice:
-      private: no
-
-    - name: vm_connection_method
-      prompt: |
-        How will connections be made to the vm?
-        1 - ssh
-        2 - password
-        Enter your choice:
-      private: no
-
-    - name: vm_disk
-      prompt: "How much disk size (in GB) will it have?"
-      private: no
-
-    - name: vm_cpu
-      prompt: |
-        Select CPU core count:
-        1 - 1 Core (Basic)
-        2 - 2 Cores (Recommended)
-        3 - 4 Cores (Power User)
-        4 - 8 Cores (Heavy Workload)
-        Enter selection:
-      private: no      
-
-    - name: vm_ram
-      prompt: |
-        How much RAM should this vm have?
-        1 - 2GB
-        2 - 4GB
-        3 - 8GB
-        Enter your choice:
-      private: no
-  
-    - name: vm_gui
-      prompt: |
-        Should the vm have a gui?
-        1 - Yes
-        2 - No
-        Enter your choice:
-      private: no
+  vars_files:
+    - ../group_vars/main.yml
+    - ../group_vars/vm-tiers.yml
+  gather_facts: yes
 
   tasks:
 
-    - name: "Block: gathering facts about the host os (cpu, ram, etc)"
-      block:
+  - name: Get host os specs
+    set_fact:
+      host_disk_space: "{{ (ansible_mounts[0].size_available / 1024 / 1024 / 1024) | round(2) }}"
+      host_cpu_threads: "{{ ansible_processor_vcpus }}"
+      host_ram: "{{ (ansible_memtotal_mb / 1024) | round(0) | int}}"
 
-      - name: Checking available disk space on the host OS
-        debug:
-          msg: "Checking available disk space on the host OS"
+  - name: Display host os specs
+    debug:
+      msg:
+        - "Host OS specs:"
+        - "--------------------"
+        - "Available disk space: {{ host_disk_space }}"
+        - "Total CPU threads: {{ host_cpu_threads }}"
+        - "Total RAM: {{ host_ram }}"
 
-      - name: Checking CPU capabilities of host OS
-        debug:
-          msg: "Checking CPU capabilities of host OS"
+  - name: Calculate fair CPU limit
+    ansible.builtin.set_fact:
+      max_cpu_limit: "{{ (((ansible_processor_vcpus | int) - 2) * 0.5) | round(0, 'ceil') | int }}"
+  
+  - name: Display fair CPU limit
+    debug:
+      msg: "max cpu is: {{ max_cpu_limit }}"
 
-      - name: Checking RAM capabilities of the host OS
-        debug:
-          msg: "Checking RAM capabilities of the host OS"
+  - name: Define the 1/4 RAM policy
+    ansible.builtin.set_fact:
+      max_ram_limit: "{{ (host_ram | int / 4) | int }}"
+  
+  - name: Display max ram
+    debug:
+      msg: "max ram is: {{ max_ram_limit }}"
 
-    - name: "Block: Now the data is being validated:"
-      block:
+  - name: Display all existing vm tiers
+    debug:
+      msg: "{{ vm_tiers }}"
 
-      - name: Validating hostname
-        assert:
-          that:
-            - vm_hostname | length <= 15
-          fail_msg: "The hostname should not have more than 15 characters!"
-          success_msg: "This hostname is valid."
+  - name: Trim the vm tiers so only valid tiers remain
+    ansible.builtin.set_fact:
+      valid_tiers: "{{ vm_tiers | selectattr('ram', '<=', max_ram_limit | int) | selectattr('cpu', '<=', max_cpu_limit | int) | list }}"
 
-      - name: Validating environment
-        assert:
-          that:
-            - vm_environment in ['1', '2']
-          fail_msg: "Environment must be either 1 or 2!"
-          success_msg: "The environment selection is valid"
+  - name: Display the valid tiers
+    debug:
+      msg: " {{ valid_tiers }}"
 
-      - name: Validating OS selection
-        assert:
-          that:
-            - vm_os in ['1', '2', '3']
-          fail_msg: "Select the appropriate number for the OS selection!"
-          success_msg: "The OS selection is valid"
-
-      - name: Validating IP mode selection
-        assert:
-          that:
-            - vm_ip_mode in ['1', '2']
-          fail_msg: "Select 1 for static IP or 2 for dynamic IP!"
-          success_msg: "The network IP mode selection is valid"
-
-      - name: Validating connection method
-        assert:
-          that:
-            - vm_connection_method in ['1', '2']
-          fail_msg: "Select 1 for ssh or 2 for password!"
-          success_msg: "The network IP mode selection is valid"
-
-      - name: Validating disk size
-        assert:
-          that:
-            - vm_disk
-          fail_msg: "Select a valid disk size"
-          success_msg: "The disk size is not valid"
-
-      - name: Validating CPU selection
-        assert:
-          that:
-            - vm_cpu in ['1', '2', '3', '4']
-          fail_msg: "Select a valid CPU core count!"
-          success_msg: "The CPU selection is valid"
-
-      - name: Validating RAM selection
-        assert:
-          that:
-            - vm_ram in ['1', '2', '3']
-          fail_msg: "Select 1 for ssh or 2 for password!"
-          success_msg: "The network IP mode selection is valid"
-
-      - name: Validating gui selection
-        assert:
-          that:
-            - vm_gui in ['1', '2']
-          fail_msg: "Select 1 for gui, 2 for no gui!"
-          success_msg: "The gui selection is valid"
-
-    - name: "Block: Building the new machine..."
-      block:
-
-        - name: Stating the specs
-          ansible.builtin.debug:
-            msg:
-            - "Hostname: {{ vm_hostname }}"
-            - "Environment: {{ vm_environment }}"
-            - "OS: {{ vm_os }}"
-            - "IP {{ vm_ip_mode }}"
-            - "Connection method: {{ vm_connection_method }}"
-            - "Disk size: {{ vm_disk }}"
-            - "CPU: {{ vm_cpu }}"
-            - "Memory: {{ vm_ram }}"
-            - "GUI: {{ vm_gui }}"
-
-        - name: Loading?
-          ansible.builtin.debug:
-            msg: "LOADING..."

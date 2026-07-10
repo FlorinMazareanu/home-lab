@@ -1,0 +1,6 @@
+vm_tiers:
+      - { name: "Micro", ram: 1, cpu: 1 }
+      - { name: "Small", ram: 2, cpu: 2 }
+      - { name: "Medium", ram: 4, cpu: 4 }
+      - { name: "Large", ram: 8, cpu: 8 }
+      - { name: "Extra Large", ram: 16, cpu: 12 }
